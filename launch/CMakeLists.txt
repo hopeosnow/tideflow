@@ -12,7 +12,10 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
 qt_standard_project_setup()
 qt_policy(SET QTP0001 NEW)          # ← 消掉 QTP0001 警告
 
-qt_add_executable(tideflow-launch main.cpp)
+qt_add_executable(tideflow-launch main.cpp
+        pro.h
+        pro.cpp
+        icon.h)
 
 qt_add_qml_module(tideflow-launch
         URI Tideflow

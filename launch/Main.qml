@@ -133,7 +133,7 @@ ApplicationWindow {
                 clip: true
                 cellWidth: theme.cellW
                 cellHeight: theme.cellH
-                model: filtered
+                model:visibleModel
                 boundsBehavior: Flickable.StopAtBounds
 
                 // 绑定：搜索导致 count 变化时自动夹紧
@@ -228,7 +228,7 @@ ApplicationWindow {
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     smooth: true
-                                    // source: "image://theme/" + cell.icon
+                                    source: cell.icon ? "image://theme/" + cell.icon : ""
                                     visible: status === Image.Ready
                                 }
                             }
@@ -315,20 +315,21 @@ ApplicationWindow {
     ListModel { id: visibleModel }
 
     function rebuildVisible() {
+        const src = backend.apps
         const q = searchInput.text.trim().toLowerCase()
         visibleModel.clear()
-        for (let i = 0; i < appModel.count; ++i) {
-            const it = appModel.get(i)
+        for (let i = 0; i < src.length; ++i) {
+            const it = src[i]
             const hit = (q === "")
-                || (it.name.toLowerCase().indexOf(q) !== -1)
-                || (it.comment.toLowerCase().indexOf(q) !== -1)
+                || it.name.toLowerCase().includes(q)
+                || it.comment.toLowerCase().includes(q)
             if (!hit) continue
             visibleModel.append({
                 "name":       it.name,
                 "icon":       it.icon,
                 "comment":    it.comment,
                 "categories": it.categories,
-                "groupId":    it.groupId
+                "groupId":    ""
             })
         }
         root.selIndex = 0
@@ -341,14 +342,5 @@ ApplicationWindow {
         function onTextChanged() { root.rebuildVisible() }
     }
 
-    // 过滤 + 排序，全部靠绑定
-    // SortFilterProxyModel {
-    //     id: filtered
-    //     sourceModel: appModel
-    //     filterRoleName: "name"
-    //     filterString: searchInput.text.trim()
-    //     filterCaseSensitivity: Qt.CaseInsensitive
-    //     sortRoleName: "name"
-    //     sortOrder: Qt.AscendingOrder
-    // }
+
 }
