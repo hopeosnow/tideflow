@@ -21,8 +21,10 @@ struct app_info
 
 class pro_desktop:public QObject{
     Q_OBJECT
-    Q_PROPERTY(QVariantList apps READ apps CONSTANT)
+    Q_PROPERTY(QVariantList apps READ apps CONSTANT)//在qml中会被启动读取（ai写的qml）
+
     public:
+    Q_INVOKABLE bool launch(int index)const;
     explicit pro_desktop(QObject *parent = nullptr):QObject(parent){};
     QVariantList apps() const;
 

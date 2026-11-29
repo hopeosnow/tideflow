@@ -7,12 +7,8 @@
 #include <QQmlApplicationEngine>
 #include<QUrl>
 #include<QDebug>
-#include<vector>
 #include<fstream>
-#include<filesystem>
-#include<QSettings>
 #include <QString>
-#include<QRegularExpression>
 #include<QDir>
 #include<QObject>
 #include <qqmlcontext.h>
@@ -29,7 +25,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("Tideflow");
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,&app,[](){QCoreApplication::exit(-1);},Qt::QueuedConnection);
     engine.rootContext()->setContextProperty("backend",&backend);
-    engine.addImageProvider("theme",new icon);
+    engine.addImageProvider("theme",new icon);//添加icon提供
+
     engine.loadFromModule("Tideflow", "Main");
 
     return app.exec();

@@ -7,13 +7,11 @@ import QtQml.Models
 ApplicationWindow {
     id: root
 
-
     visible: true
-    visibility:Window.FullScreen
+    visibility: Window.FullScreen
     color: "transparent"
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
 
-    // ── 设计令牌：将来抽成 Theme.qml (pragma Singleton) ──
     QtObject {
         id: theme
         readonly property color glass:      Qt.rgba(1, 1, 1, 0.72)
@@ -32,10 +30,24 @@ ApplicationWindow {
         readonly property int   cellH:      126
     }
 
-    // 键盘选中的行号（GridView.currentIndex 绑定到它）
     property int selIndex: 0
 
-    // ── 玻璃底 ──────────────────────────────────
+    onActiveChanged: {
+        if (!active) Qt.quit()
+    }
+
+    // ── 最底层：铺满窗口的点击关闭区 ──
+    Item {
+        id: backdrop
+        anchors.fill: parent
+        z: -1
+
+        TapHandler {
+            onTapped: Qt.quit()
+        }
+    }
+
+    // ── 玻璃底 ──
     Rectangle {
         id: glass
         anchors.fill: parent
@@ -44,8 +56,8 @@ ApplicationWindow {
         border.width: 1
         border.color: theme.stroke
         clip: true
+        z: 0
 
-        // 内侧高光：制造"厚度"，比假模糊有用得多
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
@@ -58,15 +70,21 @@ ApplicationWindow {
         }
     }
 
+    // ── 内容 ──
     ColumnLayout {
+        id: content
         anchors.fill: parent
-        anchors.margins: 20
+        anchors.margins: 10
+        anchors.topMargin: 10 + Math.round(root.height / 25)
+        anchors.bottomMargin: 20 + Math.round(root.height / 8)
         spacing: 14
+        opacity: 0
+        z: 1
+        Component.onCompleted: contentFade.start()
 
-        // ── 搜索框（打开即焦点）──────────────────
         TextField {
             id: searchInput
-            Layout.fillWidth: true
+            Layout.fillWidth: false
             placeholderText: "搜索应用…"
             font.pixelSize: 17
             color: theme.ink
@@ -76,32 +94,35 @@ ApplicationWindow {
             bottomPadding: 12
             selectByMouse: true
             focus: true
+            Layout.maximumWidth: 520
+            Layout.minimumWidth: 300
+            Layout.preferredWidth: Math.min(320, root.width * 0.45)
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredHeight: 50
 
             background: Rectangle {
-                radius: 13
+                radius: 20
                 color: Qt.rgba(0, 0, 0, 0.05)
                 border.width: 1
                 border.color: searchInput.activeFocus
-                              ? Qt.rgba(0.04, 0.52, 1.0, 0.55)
-                              : Qt.rgba(0, 0, 0, 0.08)
+                    ? Qt.rgba(0.04, 0.52, 1.0, 0.55)
+                    : Qt.rgba(0, 0, 0, 0.08)
                 Behavior on border.color {
                     ColorAnimation { duration: theme.durBase }
                 }
             }
 
-            // 放大镜（临时用字形，将来换 SVG）
             Text {
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 text: "⌕"
-                font.pixelSize: 20
+                font.pixelSize: 11
                 color: theme.inkDim
                 opacity: searchInput.text.length ? 0.35 : 0.62
                 Behavior on opacity { NumberAnimation { duration: theme.durFast } }
             }
 
-            // 键盘：只拦上下/回车/Esc，左右留给光标
             Keys.onPressed: (e) => {
                 const cols = Math.max(1, Math.floor(grid.width / grid.cellWidth))
                 if (e.key === Qt.Key_Down) {
@@ -114,7 +135,7 @@ ApplicationWindow {
                     root.launchAt(root.selIndex)
                     e.accepted = true
                 } else if (e.key === Qt.Key_Escape) {
-                    root.close()
+                    Qt.quit()
                     e.accepted = true
                 }
             }
@@ -122,10 +143,14 @@ ApplicationWindow {
             Component.onCompleted: forceActiveFocus()
         }
 
-        // ── 瀑布平铺 ─────────────────────────────
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+
+            // ── 瀑布空白处点击关闭（在 GridView 下面，先声明）──
+            TapHandler {
+                onTapped: Qt.quit()
+            }
 
             GridView {
                 id: grid
@@ -133,13 +158,16 @@ ApplicationWindow {
                 clip: true
                 cellWidth: theme.cellW
                 cellHeight: theme.cellH
-                model:visibleModel
+                model: visibleModel
                 boundsBehavior: Flickable.StopAtBounds
 
-                // 绑定：搜索导致 count 变化时自动夹紧
                 currentIndex: Math.min(root.selIndex, count - 1)
-
-                // 过滤重排动画 —— 这一条最值钱
+                TapHandler {
+                    onTapped: (point) => {
+                        // 判断点的是不是空白（不是 delegate）
+                        Qt.quit()
+                    }
+                }
                 displaced: Transition {
                     NumberAnimation {
                         properties: "x,y"
@@ -162,13 +190,13 @@ ApplicationWindow {
                 delegate: Item {
                     id: cell
 
-                    // ← 对应 C++ roleNames()，现在就把它们写全
                     required property int    index
                     required property string name
                     required property string icon
                     required property string comment
                     required property string categories
                     required property string groupId
+                    required property int    originIndex
 
                     width: grid.cellWidth
                     height: grid.cellHeight
@@ -183,12 +211,12 @@ ApplicationWindow {
                         radius: theme.rCard
 
                         color: cell.selected ? theme.cardActive
-                             : cell.hovered  ? theme.cardHover
-                                             : theme.card
+                            : cell.hovered  ? theme.cardHover
+                                : theme.card
                         border.width: 1
                         border.color: cell.selected
-                                      ? Qt.rgba(0.04, 0.52, 1.0, 0.45)
-                                      : theme.stroke
+                            ? Qt.rgba(0.04, 0.52, 1.0, 0.45)
+                            : theme.stroke
 
                         scale:   cell.hovered ? 1.045 : 1.0
                         opacity: cell.hovered || cell.selected ? 1.0 : 0.94
@@ -210,14 +238,12 @@ ApplicationWindow {
                                     NumberAnimation { duration: theme.durFast; easing.type: Easing.OutQuad }
                                 }
 
-                                // 图标底板
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 12
                                     color: Qt.rgba(0, 0, 0, 0.06)
                                 }
 
-                                // 真图标：见下方 C++ 侧 image provider
                                 Image {
                                     id: appIcon
                                     anchors.centerIn: parent
@@ -246,11 +272,10 @@ ApplicationWindow {
                     }
 
                     HoverHandler { id: hover }
-                    TapHandler { onTapped: root.launchAt(cell.index) }
+                    TapHandler { onTapped: root.launchAt(cell.originIndex) }
                 }
             }
 
-            // 空结果
             Text {
                 anchors.centerIn: parent
                 visible: grid.count === 0
@@ -261,26 +286,6 @@ ApplicationWindow {
         }
     }
 
-    // 入场淡入
-    // opacity: 0
-    // Component.onCompleted: fadeIn.start()
-    // NumberAnimation {
-    //     id: fadeIn
-    //     target: root
-    //     property: "opacity"
-    //     to: 1
-    //     duration: 180
-    //     easing.type: Easing.OutCubic
-    // }
-    ColumnLayout {
-        id: content
-        anchors.fill: parent
-        anchors.margins: 20
-        spacing: 14
-        opacity: 0
-        Component.onCompleted: contentFade.start()
-    }
-
     NumberAnimation {
         id: contentFade
         target: content
@@ -289,29 +294,14 @@ ApplicationWindow {
         duration: 180
         easing.type: Easing.OutCubic
     }
+
     function launchAt(i) {
-        if (i < 0 || i >= grid.count) return
-        // 生产环境换成：backend.launch(i)
-        console.log("launch row", i)
+        if (i < 0 || i >= backend.apps.length) return
+        const ok = backend.launch(i)
+        if (ok) Qt.quit()
+        else console.warn("启动失败:", i)
     }
 
-    // ── 假数据：结构与 C++ model 一致，将来直接删 ──
-    // ── 源数据（将来换成 backend.apps）──
-    ListModel {
-        id: appModel
-        ListElement { name: "Firefox";    icon: "firefox";        comment: "浏览器";     categories: "Network;WebBrowser;";  groupId: "net" }
-        ListElement { name: "Terminal";   icon: "utilities-terminal"; comment: "终端";   categories: "System;TerminalEmulator;"; groupId: "sys" }
-        ListElement { name: "VS Code";    icon: "vscode";         comment: "编辑器";     categories: "Development;IDE;";     groupId: "dev" }
-        ListElement { name: "Files";      icon: "system-file-manager"; comment: "文件";  categories: "System;FileManager;";   groupId: "sys" }
-        ListElement { name: "Calculator"; icon: "accessories-calculator"; comment: "计算器"; categories: "Utility;Calculator;"; groupId: "util" }
-        ListElement { name: "CLion";      icon: "clion";          comment: "C/C++ IDE";  categories: "Development;IDE;";     groupId: "dev" }
-        ListElement { name: "PyCharm";    icon: "pycharm";        comment: "Python IDE"; categories: "Development;IDE;";     groupId: "dev" }
-        ListElement { name: "Ollama";     icon: "ollama";         comment: "本地模型";   categories: "Development;";         groupId: "dev" }
-        ListElement { name: "Steam";      icon: "steam";          comment: "游戏";       categories: "Game;";                groupId: "game" }
-        ListElement { name: "Settings";   icon: "preferences-system"; comment: "设置";   categories: "Settings;";            groupId: "sys" }
-    }
-
-    // ── 可见数据：过滤结果，GridView 真正吃的是它 ──
     ListModel { id: visibleModel }
 
     function rebuildVisible() {
@@ -329,7 +319,8 @@ ApplicationWindow {
                 "icon":       it.icon,
                 "comment":    it.comment,
                 "categories": it.categories,
-                "groupId":    ""
+                "groupId":    "",
+                "originIndex": i
             })
         }
         root.selIndex = 0
@@ -341,6 +332,4 @@ ApplicationWindow {
         target: searchInput
         function onTextChanged() { root.rebuildVisible() }
     }
-
-
 }

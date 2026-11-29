@@ -8,13 +8,40 @@
 #include<fstream>
 #include<filesystem>
 #include<QSettings>
+#include<QProcess>
 #include <QString>
 #include<QRegularExpression>
 #include<QDir>
 #include<QObject>
 #include <qqmlcontext.h>
 #include"pro.h"
-QVariantList pro_desktop::apps()const //这个const保证函数内不得修改成员变量，奇妙的知识增加了
+
+#include <iostream>
+
+bool pro_desktop::launch(int index)const{
+    if (index >= applist.size())//边界检查,>=是为了检查0-size-1的位置，
+    {
+        return false;
+    }
+    try
+    {
+        app_info it = pro_desktop::applist.at(index);
+        QStringList parts = QProcess::splitCommand(it.exec);
+        if (parts.isEmpty())return false;
+        QString program = parts.takeFirst();
+        QProcess::startDetached(program,parts);
+
+        return true;
+    }
+    catch (std::exception &e)
+    {
+        std::cerr << e.what();
+        return false;
+    }
+
+};
+///转译内部数据类型呈递给qml
+QVariantList pro_desktop::apps()const //这个const保证函数内不得修改成员变量，奇妙的知识增加了(见你好,cpp，const那一章有介绍)
     {
     QVariantList list;
     list.reserve(applist.size());//动态申请内存，性能优化，sbai教的，删了也能跑
@@ -33,6 +60,7 @@ QVariantList pro_desktop::apps()const //这个const保证函数内不得修改�
     }
     return list;
     }
+//实现处理读取并解析deksktop
 bool pro_desktop::parsefile(const QString &filepath)
 {
     QSettings settings(filepath,QSettings::IniFormat);
@@ -60,6 +88,7 @@ bool pro_desktop::parsefile(const QString &filepath)
 
 
 }
+//扫描目录
 bool pro_desktop::scandir(){
     QDir dir("/usr/share/applications");//用qdir更方便，不知道哪个傻逼讲得
 
