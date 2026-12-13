@@ -15,7 +15,7 @@
 #include<QObject>
 #include <qqmlcontext.h>
 #include"pro.h"
-
+#include<QSet>
 #include <iostream>
 
 bool pro_desktop::launch(int index)const{
@@ -71,9 +71,18 @@ bool pro_desktop::parsefile(const QString &filepath)
     {
         return false;
     }
+
     settings.beginGroup("Desktop Entry");
     //解析各项字段，因为desktop是ini文件（ai教的）
-    info.name=settings.value("Name").toString();
+    if (settings.value("Name[zh_CN]").toString().isEmpty())
+    {
+        info.name=settings.value("Name").toString();
+    }
+    else
+    {
+        info.name=settings.value("Name[zh_CN]").toString();
+    }
+
     info.exec=settings.value("Exec").toString();
     if (info.name.isEmpty() || info.exec.isEmpty()) return false;//空值检查
     info.exec.remove(QRegularExpression(R"(\s*%[fFuUdDnNickvm])"));
@@ -90,13 +99,24 @@ bool pro_desktop::parsefile(const QString &filepath)
 }
 //扫描目录
 bool pro_desktop::scandir(){
-    QDir dir("/usr/share/applications");//用qdir更方便，不知道哪个傻逼讲得
-
-    if (!dir.exists()) return false;//判断是否存在
-    const QFileInfoList files  = dir.entryInfoList(QStringList()<<"*.desktop", QDir::Files | QDir::Readable);
-    for (const QFileInfo &file : files)
+    const QStringList roots = {
+        QDir::homePath() + "/.local/share/applications",
+        "/usr/local/share/applications",
+            "/usr/share/applications",
+    };
+    QSet<QString> dirset;
+    for (const QString &dirname : roots)
     {
-        parsefile(file.absoluteFilePath());
+        QDir dir(dirname);
+        if (!dir.exists(dirname)) continue;
+        const QFileInfoList files =
+            dir.entryInfoList({"*.desktop"}, QDir::Files | QDir::Readable);
+        for (const QFileInfo &file : files)
+        {
+            if (dirset.contains(file.fileName())) continue;
+            dirset.insert(file.fileName());
+            parsefile(file.absoluteFilePath());
+        }
     }
     return true;
 }
