@@ -1,4 +1,10 @@
-qt_add_executable(tideflow-highdock main.cpp)
+qt_add_executable(tideflow-highdock main.cpp
+        voice.cppm
+        voice.cppm
+        wifi.cppm
+        wifi.cppm
+        bluetooth.cppm
+        bluetooth.cppm)
 
 qt_add_qml_module(tideflow-highdock
         URI TideflowHighDock
