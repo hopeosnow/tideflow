@@ -16,6 +16,9 @@
 #include<icon.h>
 int main(int argc, char *argv[])
 {
+
+
+
     pro_desktop backend;
     QGuiApplication app(argc, argv);
     QQmlApplicationEngine engine;

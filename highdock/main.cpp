@@ -11,8 +11,14 @@
 #include <QString>
 #include<QDir>
 #include<QObject>
+#include <utils/voice.h>
+#include <QDebug>
+#include<format>
+#include<iostream>
+using namespace std;
 int main(int argc, char *argv[])
 {
+
     QGuiApplication app(argc, argv);
     QQmlApplicationEngine engine;
     QCoreApplication::setApplicationName("Tideflow highdock");
@@ -20,5 +26,6 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("Tideflow");
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,&app,[](){QCoreApplication::exit(-1);},Qt::QueuedConnection);
     engine.loadFromModule("TideflowHighDock", "Main");
+
     return app.exec();
 }
